@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: "Plus Jakarta Sans", "Noto Sans Arabic", system-ui, -apple-system, sans-serif;
+    background-color: #FAF8F4;
+    color: #242926;
+  }
+
+  h1, h2, h3, .font-serif-display {
+    font-family: "Newsreader", "Noto Sans Arabic", Georgia, serif;
+  }
+}

@@ -1,0 +1,92 @@
+import React, { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { apiClient, ApiError } from "../api/client";
+import { useAuth } from "../context/AuthContext";
+
+export function LoginPage() {
+  const { setUser } = useAuth();
+  const navigate = useNavigate();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      const user = await apiClient.login(email, password);
+      setUser(user);
+      navigate("/dashboard");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Unable to sign in right now.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="max-w-md mx-auto py-8">
+      <div className="rounded-3xl bg-white border border-[#E6E1D6] p-8 shadow-sm space-y-6">
+        <div className="space-y-1.5">
+          <h1 className="font-serif-display text-3xl text-[#242926]">Welcome back</h1>
+          <p className="text-sm text-[#5A635E]">Sign in to continue your support sessions.</p>
+        </div>
+
+        {error && (
+          <div className="rounded-xl bg-[#FDF2F2] border border-[#F3D1D1] px-4 py-3 text-sm text-[#8F3535]">
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <label className="block text-sm font-medium text-[#242926]" htmlFor="login-email">
+              Email
+            </label>
+            <input
+              id="login-email"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full rounded-xl border border-[#E6E1D6] bg-[#FAF8F4] px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#4F6F60]/30"
+              placeholder="you@example.com"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="block text-sm font-medium text-[#242926]" htmlFor="login-password">
+              Password
+            </label>
+            <input
+              id="login-password"
+              type="password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full rounded-xl border border-[#E6E1D6] bg-[#FAF8F4] px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#4F6F60]/30"
+              placeholder="••••••••"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full rounded-full bg-[#4F6F60] text-white py-2.5 text-sm font-medium hover:bg-[#3F5A4D] disabled:opacity-60 transition-colors cursor-pointer"
+          >
+            {submitting ? "Signing in..." : "Sign In"}
+          </button>
+        </form>
+
+        <p className="text-xs text-center text-[#5A635E]">
+          New here?{" "}
+          <Link to="/register" className="text-[#4F6F60] font-medium hover:underline">
+            Create an account
+          </Link>
+        </p>
+      </div>
+    </div>
+  );
+}
