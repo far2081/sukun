@@ -51,7 +51,7 @@ export function NewSessionPage() {
               id="sess-lang"
               value={language}
               onChange={(e) => setLanguage(e.target.value)}
-              className="w-full rounded-xl border border-[#E6E1D6] bg-[#FAF8F4] px-3.5 py-2.5 text-sm"
+              className="w-full min-h-[44px] rounded-xl border border-[#E6E1D6] bg-[#FAF8F4] px-3.5 py-2.5 text-base sm:text-sm"
             >
               <option value="en">English</option>
               <option value="ur">Urdu (اردو)</option>
@@ -68,7 +68,7 @@ export function NewSessionPage() {
               id="sess-tone"
               value={tone}
               onChange={(e) => setTone(e.target.value)}
-              className="w-full rounded-xl border border-[#E6E1D6] bg-[#FAF8F4] px-3.5 py-2.5 text-sm"
+              className="w-full min-h-[44px] rounded-xl border border-[#E6E1D6] bg-[#FAF8F4] px-3.5 py-2.5 text-base sm:text-sm"
             >
               <option value="warm">Warm &amp; Compassionate</option>
               <option value="gentle">Gentle &amp; Unhurried</option>
@@ -87,7 +87,7 @@ export function NewSessionPage() {
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="e.g., work stress, feeling overwhelmed"
-              className="w-full rounded-xl border border-[#E6E1D6] bg-[#FAF8F4] px-3.5 py-2.5 text-sm"
+              className="w-full min-h-[44px] rounded-xl border border-[#E6E1D6] bg-[#FAF8F4] px-3.5 py-2.5 text-base sm:text-sm"
             />
           </div>
 

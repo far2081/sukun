@@ -1,0 +1,17 @@
+{
+  "name": "Sukun — AI Emotional Support",
+  "short_name": "Sukun",
+  "description": "Calm, private AI emotional support companion.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF8F4",
+  "theme_color": "#4F6F60",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

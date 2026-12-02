@@ -253,7 +253,7 @@ export function ConversationPage() {
         </div>
       )}
 
-      <div className="rounded-3xl bg-white border border-[#E6E1D6] p-5 sm:p-6 min-h-[340px] max-h-[500px] overflow-y-auto space-y-4">
+      <div className="rounded-3xl bg-white border border-[#E6E1D6] p-4 sm:p-6 min-h-[42dvh] max-h-[56dvh] sm:min-h-[340px] sm:max-h-[500px] overflow-y-auto space-y-4">
         {messages.length === 0 ? (
           <p className="text-sm text-[#5A635E] text-center py-12">
             Speak using the microphone or type below whenever you are ready.
@@ -278,7 +278,7 @@ export function ConversationPage() {
         )}
       </div>
 
-      <form onSubmit={handleSend} className="flex items-end gap-2">
+      <form onSubmit={handleSend} className="flex flex-col sm:flex-row sm:items-end gap-2.5">
         <textarea
           rows={2}
           value={input}
@@ -289,36 +289,38 @@ export function ConversationPage() {
               ? "Write your message (or tap Speak)..."
               : "This session has ended or its 30-minute trial expired."
           }
-          className="flex-1 rounded-2xl border border-[#E6E1D6] bg-white px-4 py-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-[#4F6F60]/30 disabled:bg-[#F5F2EB]"
+          className="w-full sm:flex-1 rounded-2xl border border-[#E6E1D6] bg-white px-4 py-3 text-base sm:text-sm resize-none focus:outline-none focus:ring-2 focus:ring-[#4F6F60]/30 disabled:bg-[#F5F2EB]"
         />
-        {voice.status === "listening" ? (
+        <div className="flex items-center gap-2 sm:shrink-0">
+          {voice.status === "listening" ? (
+            <button
+              type="button"
+              onClick={voice.stopListeningAndSend}
+              className="flex-1 sm:flex-initial min-h-[44px] px-4 py-2.5 rounded-2xl bg-[#6F5C7E] text-white hover:bg-[#5D4C6B] transition-colors inline-flex items-center justify-center gap-1.5 text-sm font-medium cursor-pointer"
+            >
+              <Square className="w-4 h-4" />
+              <span>Stop</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void voice.startListening()}
+              disabled={!session?.active || sending || voice.status === "processing"}
+              className="flex-1 sm:flex-initial min-h-[44px] px-4 py-2.5 rounded-2xl border border-[#E2DCEB] bg-[#F6F4FA] text-[#6F5C7E] hover:bg-[#EDE8F5] disabled:opacity-50 transition-colors inline-flex items-center justify-center gap-1.5 text-sm font-medium cursor-pointer"
+            >
+              <Mic className="w-4 h-4" />
+              <span>Speak</span>
+            </button>
+          )}
           <button
-            type="button"
-            onClick={voice.stopListeningAndSend}
-            className="px-4 py-3 rounded-2xl bg-[#6F5C7E] text-white hover:bg-[#5D4C6B] transition-colors inline-flex items-center gap-1.5 text-sm font-medium cursor-pointer"
+            type="submit"
+            disabled={!session?.active || sending || !input.trim()}
+            className="flex-1 sm:flex-initial min-h-[44px] px-5 py-2.5 rounded-2xl bg-[#4F6F60] text-white hover:bg-[#3F5A4D] disabled:opacity-50 transition-colors inline-flex items-center justify-center gap-1.5 text-sm font-medium cursor-pointer"
           >
-            <Square className="w-4 h-4" />
-            <span>Stop</span>
+            <Send className="w-4 h-4" />
+            <span>{sending ? "Sending..." : "Send"}</span>
           </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => void voice.startListening()}
-            disabled={!session?.active || sending || voice.status === "processing"}
-            className="px-4 py-3 rounded-2xl border border-[#E2DCEB] bg-[#F6F4FA] text-[#6F5C7E] hover:bg-[#EDE8F5] disabled:opacity-50 transition-colors inline-flex items-center gap-1.5 text-sm font-medium cursor-pointer"
-          >
-            <Mic className="w-4 h-4" />
-            <span className="hidden sm:inline">Speak</span>
-          </button>
-        )}
-        <button
-          type="submit"
-          disabled={!session?.active || sending || !input.trim()}
-          className="px-5 py-3 rounded-2xl bg-[#4F6F60] text-white hover:bg-[#3F5A4D] disabled:opacity-50 transition-colors inline-flex items-center gap-1.5 text-sm font-medium cursor-pointer"
-        >
-          <Send className="w-4 h-4" />
-          <span>{sending ? "Sending..." : "Send"}</span>
-        </button>
+        </div>
       </form>
     </div>
   );
