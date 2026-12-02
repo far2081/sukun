@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: sukun-emotional-support-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: FREE_TRIAL_MINUTES
+        value: "30"
+      - key: WEB_CORS_ORIGINS
+        value: https://frontend-orcin-ten-56.vercel.app
+      - key: WEB_COOKIE_SECURE
+        value: "true"
+      - key: WEB_COOKIE_SAMESITE
+        value: none
+      - key: WEB_JWT_SECRET_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: OPENROUTER_REQUIRE_ZDR
+        value: "true"
+      - key: OPENROUTER_DATA_COLLECTION
+        value: deny

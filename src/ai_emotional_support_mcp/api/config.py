@@ -22,6 +22,7 @@ class WebBackendSettings(BaseSettings):
     access_token_expire_minutes: int = 30
     cors_allowed_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     cookie_secure: bool | None = None
+    cookie_samesite: str = "lax"
     cookie_name: str = "support_access_token"
     auth_rate_limit_max_requests: int = 10
     api_rate_limit_max_requests: int = 60
@@ -48,10 +49,17 @@ class WebBackendSettings(BaseSettings):
         return origins or ["http://localhost:3000"]
 
     def resolved_cookie_secure(self) -> bool:
-        """Use Secure cookies by default outside local development."""
+        """Use Secure cookies by default outside local development or when SameSite=None."""
+        if self.resolved_cookie_samesite() == "none":
+            return True
         if self.cookie_secure is not None:
             return self.cookie_secure
         return self.app_env.lower() == "production"
+
+    def resolved_cookie_samesite(self) -> str:
+        """Return validated SameSite policy ('lax', 'strict', or 'none')."""
+        val = self.cookie_samesite.strip().lower()
+        return val if val in {"lax", "strict", "none"} else "lax"
 
 
 @lru_cache(maxsize=1)

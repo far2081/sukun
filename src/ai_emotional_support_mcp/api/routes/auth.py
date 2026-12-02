@@ -32,12 +32,13 @@ def _set_auth_cookie(
     token: str,
     settings: WebBackendSettings,
 ) -> None:
+    samesite = settings.resolved_cookie_samesite()
     response.set_cookie(
         key=settings.cookie_name,
         value=token,
         httponly=True,
         secure=settings.resolved_cookie_secure(),
-        samesite="lax",
+        samesite=samesite,  # type: ignore[arg-type]
         max_age=settings.access_token_expire_minutes * 60,
         path="/",
     )
@@ -128,7 +129,12 @@ def logout(
     """Revoke the current access token and clear the authentication cookie."""
     user, jti = user_and_jti
     revocation_store.revoke(jti)
-    response.delete_cookie(key=settings.cookie_name, path="/")
+    response.delete_cookie(
+        key=settings.cookie_name,
+        path="/",
+        samesite=settings.resolved_cookie_samesite(),  # type: ignore[arg-type]
+        secure=settings.resolved_cookie_secure(),
+    )
     return AuthUserResponse(user_id=user.id, email=user.email, message="Logged out successfully.")
 
 

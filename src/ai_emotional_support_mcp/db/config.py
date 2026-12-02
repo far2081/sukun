@@ -10,6 +10,10 @@ DEFAULT_FREE_TRIAL_MINUTES = 30
 def get_database_url() -> str:
     """Return the configured SQLAlchemy database URL."""
     url = os.getenv("DATABASE_URL", DEFAULT_DATABASE_URL).strip() or DEFAULT_DATABASE_URL
+    if url.startswith("postgres://"):
+        url = "postgresql+psycopg://" + url.removeprefix("postgres://")
+    elif url.startswith("postgresql://"):
+        url = "postgresql+psycopg://" + url.removeprefix("postgresql://")
     if url.startswith("sqlite:///") and not url.startswith("sqlite:///:memory:"):
         raw_path = url.removeprefix("sqlite:///")
         db_path = Path(raw_path)
