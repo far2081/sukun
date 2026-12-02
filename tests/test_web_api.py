@@ -197,3 +197,22 @@ def test_production_rejects_missing_or_weak_jwt_secret() -> None:
         jwt_secret_key="a" * 32,
     ).resolved_jwt_secret()
     assert len(strong) == 32
+
+
+def test_cookie_samesite_and_postgresql_url_normalization(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify SameSite=None forces Secure=True and postgres:// URLs normalize to psycopg."""
+    from ai_emotional_support_mcp.api.config import WebBackendSettings
+    from ai_emotional_support_mcp.db.config import get_database_url
+
+    prod_cfg = WebBackendSettings(
+        app_env="production",
+        cookie_secure=False,
+        cookie_samesite="none",
+    )
+    assert prod_cfg.resolved_cookie_samesite() == "none"
+    assert prod_cfg.resolved_cookie_secure() is True
+
+    monkeypatch.setenv("DATABASE_URL", "postgres://user:pass@db.example.com:5432/sukun")
+    assert get_database_url() == "postgresql+psycopg://user:pass@db.example.com:5432/sukun"

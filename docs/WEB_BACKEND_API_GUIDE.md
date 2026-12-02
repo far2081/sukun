@@ -17,6 +17,7 @@ Copy placeholders from `.env.example` into `.env` (never commit `.env` or real A
 - `WEB_JWT_SECRET_KEY=` (required in `production`; ephemeral secret generated in `development` if unset)
 - `WEB_CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000`
 - `WEB_COOKIE_SECURE=false` (`true` in production HTTPS)
+- `WEB_COOKIE_SAMESITE=lax` (`none` for cross-domain HTTPS frontends such as Vercel)
 
 ## 3. Database Migration Commands
 
@@ -25,7 +26,13 @@ uv run alembic upgrade head
 uv run alembic current
 ```
 
-> For production PostgreSQL, update `DATABASE_URL` to a `postgresql+psycopg://...` DSN, run `alembic upgrade head`, and enable TLS + encryption at rest.
+> For production PostgreSQL, set `DATABASE_URL` to a `postgresql+psycopg://...` (or `postgres://...`) DSN, run `alembic upgrade head`, and enable TLS + encryption at rest.
+
+```powershell
+# Offline PostgreSQL DDL verification
+$env:DATABASE_URL="postgresql+psycopg://user:pass@localhost:5432/sukun"
+uv run alembic upgrade head --sql
+```
 
 ## 4. Starting the Backend
 
