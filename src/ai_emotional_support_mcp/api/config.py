@@ -4,7 +4,7 @@ import os
 import secrets
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _EPHEMERAL_DEV_SECRET: str = secrets.token_urlsafe(32)
@@ -20,7 +20,10 @@ class WebBackendSettings(BaseSettings):
     jwt_secret_key: str = Field(default="")
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
-    cors_allowed_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    cors_allowed_origins: str = Field(
+        default="http://localhost:3000,http://127.0.0.1:3000",
+        validation_alias=AliasChoices("WEB_CORS_ORIGINS", "WEB_CORS_ALLOWED_ORIGINS"),
+    )
     cookie_secure: bool | None = None
     cookie_samesite: str = "lax"
     cookie_name: str = "support_access_token"
@@ -40,9 +43,9 @@ class WebBackendSettings(BaseSettings):
         return secret or _EPHEMERAL_DEV_SECRET
 
     def resolved_cors_origins(self) -> list[str]:
-        """Return explicit non-wildcard CORS origins."""
+        """Return explicit non-wildcard CORS origins (without trailing slashes)."""
         origins = [
-            o.strip()
+            o.strip().rstrip("/")
             for o in self.cors_allowed_origins.split(",")
             if o.strip() and o.strip() != "*"
         ]

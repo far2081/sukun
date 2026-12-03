@@ -216,3 +216,27 @@ def test_cookie_samesite_and_postgresql_url_normalization(
 
     monkeypatch.setenv("DATABASE_URL", "postgres://user:pass@db.example.com:5432/sukun")
     assert get_database_url() == "postgresql+psycopg://user:pass@db.example.com:5432/sukun"
+
+
+def test_cors_preflight_with_web_cors_origins_env(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify WEB_CORS_ORIGINS is honored by CORSMiddleware for OPTIONS preflight requests."""
+    monkeypatch.setenv("WEB_CORS_ORIGINS", "https://frontend-orcin-ten-56.vercel.app/")
+    get_web_settings.cache_clear()
+    try:
+        client = TestClient(create_app())
+        for path in ("/api/v1/auth/me", "/api/v1/auth/register"):
+            resp = client.options(
+                path,
+                headers={
+                    "Origin": "https://frontend-orcin-ten-56.vercel.app",
+                    "Access-Control-Request-Method": "POST",
+                    "Access-Control-Request-Headers": "content-type",
+                },
+            )
+            assert resp.status_code == 200
+            assert resp.headers.get("access-control-allow-origin") == "https://frontend-orcin-ten-56.vercel.app"
+            assert resp.headers.get("access-control-allow-credentials") == "true"
+    finally:
+        get_web_settings.cache_clear()
