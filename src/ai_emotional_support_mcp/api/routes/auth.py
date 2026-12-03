@@ -57,6 +57,7 @@ def register(
     db_factory: sessionmaker[Session] = Depends(get_db_factory),
 ) -> AuthUserResponse:
     """Register a new user with Argon2-hashed password and HttpOnly session cookie."""
+    secret_key = settings.resolved_jwt_secret()
     with session_scope(db_factory) as db:
         repo = UserRepository(db)
         if repo.get_by_email(body.email) is not None:
@@ -73,7 +74,7 @@ def register(
 
     token, _ = create_access_token(
         user_id=user_id,
-        secret_key=settings.resolved_jwt_secret(),
+        secret_key=secret_key,
         algorithm=settings.jwt_algorithm,
         expires_minutes=settings.access_token_expire_minutes,
     )
