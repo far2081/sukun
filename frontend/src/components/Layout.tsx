@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Globe, HeartHandshake, LogOut, Menu, X } from "lucide-react";
+import { Download, Globe, HeartHandshake, LogOut, Menu, RefreshCw, Share, WifiOff, X } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { usePwaInstall } from "../hooks/usePwaInstall";
 import { translations } from "../i18n/translations";
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -10,6 +11,29 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [iosHintOpen, setIosHintOpen] = useState(false);
+  const {
+    canInstall,
+    isStandalone,
+    isIos,
+    isOffline,
+    updateAvailable,
+    promptInstall,
+    applyUpdate,
+  } = usePwaInstall();
+
+  const showInstallButton = !isStandalone && (canInstall || isIos);
+
+  const handleInstallClick = async () => {
+    setMenuOpen(false);
+    if (canInstall) {
+      await promptInstall();
+      return;
+    }
+    if (isIos) {
+      setIosHintOpen((prev) => !prev);
+    }
+  };
 
   const handleLogout = async () => {
     setMenuOpen(false);
@@ -78,6 +102,18 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   {t.nav.register}
                 </Link>
               </>
+            )}
+
+            {showInstallButton && (
+              <button
+                type="button"
+                onClick={() => void handleInstallClick()}
+                className="text-xs px-3 py-2 rounded-full border border-[#1E352B] bg-[#E8F0EC] text-[#1E352B] hover:bg-[#DCE8E2] inline-flex items-center gap-1.5 font-medium cursor-pointer transition-colors"
+                aria-label="Install Sukun app"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>{uiLang === "ur" ? "\u0627\u06cc\u067e \u0627\u0646\u0633\u0679\u0627\u0644 \u06a9\u0631\u06cc\u06ba" : "Install App"}</span>
+              </button>
             )}
 
             <button
@@ -173,9 +209,75 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 </Link>
               </>
             )}
+            {showInstallButton && (
+              <button
+                type="button"
+                onClick={() => void handleInstallClick()}
+                className="text-sm px-4 py-2.5 rounded-full border border-[#1E352B] bg-[#E8F0EC] text-[#1E352B] inline-flex items-center justify-center gap-2 font-medium cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                <span>{uiLang === "ur" ? "\u0627\u06cc\u067e \u0627\u0646\u0633\u0679\u0627\u0644 \u06a9\u0631\u06cc\u06ba" : "Install App"}</span>
+              </button>
+            )}
           </nav>
         )}
       </header>
+
+      {(isOffline || updateAvailable || iosHintOpen) && (
+        <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 pt-4 space-y-2">
+          {isOffline && (
+            <div
+              role="status"
+              className="rounded-xl border border-[#D8C7A8] bg-[#FFF8EB] px-4 py-2.5 text-xs sm:text-sm text-[#5A4728] flex items-center gap-2"
+            >
+              <WifiOff className="w-4 h-4 shrink-0" />
+              <span>
+                You are currently offline. Live emotional support and private sessions require an active connection.
+              </span>
+            </div>
+          )}
+
+          {updateAvailable && (
+            <div
+              role="status"
+              className="rounded-xl border border-[#C6D8CE] bg-[#E8F0EC] px-4 py-2.5 text-xs sm:text-sm text-[#1E352B] flex items-center justify-between gap-3"
+            >
+              <span>A newer version of Sukun is ready.</span>
+              <button
+                type="button"
+                onClick={applyUpdate}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#1E352B] text-[#FAF7F2] px-3 py-1.5 text-xs font-medium cursor-pointer hover:bg-[#2C4B3D]"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Update now</span>
+              </button>
+            </div>
+          )}
+
+          {iosHintOpen && isIos && !isStandalone && (
+            <div
+              role="status"
+              className="rounded-xl border border-[#E7E0D4] bg-white px-4 py-3 text-xs sm:text-sm text-[#1E352B] flex items-start justify-between gap-3 shadow-xs"
+            >
+              <div className="flex items-start gap-2">
+                <Share className="w-4 h-4 mt-0.5 shrink-0 text-[#1E352B]" />
+                <span>
+                  On iPhone or iPad Safari, tap <strong>Share</strong> and choose{" "}
+                  <strong>Add to Home Screen</strong> to install Sukun.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIosHintOpen(false)}
+                aria-label="Dismiss install instructions"
+                className="text-[#51635A] hover:text-[#1E352B] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10">
         {children}
