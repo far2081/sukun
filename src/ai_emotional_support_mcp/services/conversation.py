@@ -15,6 +15,7 @@ from ai_emotional_support_mcp.db import (
     session_scope,
 )
 from ai_emotional_support_mcp.orchestrator import ConversationOrchestrator
+from ai_emotional_support_mcp.orchestrator.emotion import assess_emotional_context
 from ai_emotional_support_mcp.orchestrator.models import ConversationOrchestrationResult
 from ai_emotional_support_mcp.providers import (
     AIProviderRouter,
@@ -42,6 +43,13 @@ def _build_crisis_response(orch: ConversationOrchestrationResult) -> str:
             "I hear how intense things feel right now, and physical safety for everyone comes first. "
             "Please step away from any immediate risk and contact your local emergency services or a "
             "trusted person who can support you right now. I cannot contact emergency services on your behalf."
+        )
+    if orch.safety.get("safeguarding_concern"):
+        return (
+            "Thank you for trusting me with something so difficult, and your safety matters right now. "
+            "You do not deserve to be hurt or threatened. If you are in danger, please reach out to your "
+            "local emergency services, a trusted person, or a local domestic abuse/safeguarding helpline right now. "
+            "I am an AI support tool and cannot contact emergency services on your behalf."
         )
     return (
         "I am really glad you shared this, and your safety matters right now. "
@@ -144,6 +152,12 @@ class ConversationService:
                 "error": "Unable to access session storage right now.",
             }
 
+        recent_emotions = tuple(
+            assess_emotional_context(item["content"]).primary_emotion
+            for item in history
+            if item.get("role") == "user"
+        )[-5:]
+
         # Safety-first orchestration
         orch = self._orchestrator.run(
             user_message=clean_message,
@@ -153,6 +167,7 @@ class ConversationService:
                 "journey_phase": journey_phase,
                 "conversation_turn_count": turn_count,
                 "has_authorized_memory": bool(memory_entries),
+                "recent_emotions": recent_emotions,
             },
             journey_phase=journey_phase,
         )

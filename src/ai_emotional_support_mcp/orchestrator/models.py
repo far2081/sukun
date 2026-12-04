@@ -55,6 +55,8 @@ class EmotionalContext:
     emotional_direction: EmotionalDirection
     uncertainty: float
     evidence: tuple[str, ...]
+    detected_patterns: tuple[str, ...] = ()
+    is_inferred_tentative: bool = True
 
 
 @dataclass(frozen=True)
@@ -70,6 +72,11 @@ class ResponseStrategy:
     knowledge_topics: tuple[str, ...]
     avoid_behaviors: tuple[str, ...]
     safety_override: bool = False
+    selected_approach: str = "person_centered"
+    secondary_approach: str | None = "active_listening"
+    patient_need: str = "listening"
+    allow_silence_or_pause: bool = True
+    expose_approach_labels: bool = False
 
 
 @dataclass(frozen=True)
