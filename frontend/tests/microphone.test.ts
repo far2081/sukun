@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   acquireMicrophoneStream,
   classifyMicrophoneError,
+  runMicrophoneDiagnostic,
 } from "../src/hooks/microphone.ts";
 
 function makeFakeTrack(readyState = "live") {
@@ -166,4 +167,66 @@ test("acquireMicrophoneStream rejects insecure context with SecurityError", asyn
       }),
     (err) => err instanceof Error && err.name === "SecurityError"
   );
+});
+
+test("runMicrophoneDiagnostic returns privacy-safe track/device info and stops the stream", async () => {
+  const track = Object.assign(makeFakeTrack("live"), { enabled: true, muted: false });
+  const stream = makeFakeStream([track]);
+
+  const diag = await runMicrophoneDiagnostic({
+    isSecureContext: true,
+    permissionsQuery: async () => ({ state: "granted" }),
+    mediaDevices: {
+      async getUserMedia() {
+        return stream;
+      },
+      async enumerateDevices() {
+        return [
+          {
+            kind: "audioinput",
+            deviceId: "secret-device-id",
+            label: "Secret Realtek Mic Label",
+            groupId: "g1",
+            toJSON: () => ({}),
+          },
+        ];
+      },
+    },
+  });
+
+  assert.equal(diag.isSecureContext, true);
+  assert.equal(diag.hasMediaDevices, true);
+  assert.equal(diag.hasGetUserMedia, true);
+  assert.equal(diag.hasEnumerateDevices, true);
+  assert.equal(diag.permissionState, "granted");
+  assert.equal(diag.audioInputCount, 1);
+  assert.deepEqual(diag.trackState, { readyState: "live", enabled: true, muted: false });
+  assert.equal(diag.errorName, null);
+  assert.equal(diag.errorCategory, "none");
+  assert.equal(diag.stage, "complete");
+  assert.equal(track.wasStopped, true);
+  const serialized = JSON.stringify(diag);
+  assert.equal(serialized.includes("Secret Realtek Mic Label"), false);
+  assert.equal(serialized.includes("secret-device-id"), false);
+});
+
+test("runMicrophoneDiagnostic preserves exact original getUserMedia error", async () => {
+  const diag = await runMicrophoneDiagnostic({
+    isSecureContext: true,
+    permissionsQuery: async () => ({ state: "prompt" }),
+    mediaDevices: {
+      async getUserMedia() {
+        throw Object.assign(new Error("hardware busy"), { name: "NotReadableError" });
+      },
+      async enumerateDevices() {
+        return [];
+      },
+    },
+  });
+
+  assert.equal(diag.stage, "getUserMedia");
+  assert.equal(diag.errorName, "NotReadableError");
+  assert.equal(diag.errorCategory, "NotReadableError");
+  assert.equal(diag.permissionState, "prompt");
+  assert.equal(diag.audioInputCount, null);
 });

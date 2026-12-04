@@ -195,6 +195,15 @@ export function ConversationPage() {
           <div className="flex items-center gap-2">
             <button
               type="button"
+              onClick={() => void voice.runDiagnostic()}
+              disabled={voice.diagnosticRunning || voice.status === "requesting_mic"}
+              className="px-3 py-1.5 rounded-full border border-[#E2DCEB] bg-white text-xs text-[#5A635E] hover:text-[#242926] disabled:opacity-50 inline-flex items-center gap-1 cursor-pointer"
+            >
+              <span>{voice.diagnosticRunning ? "Checking mic..." : "Run microphone diagnostic"}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={voice.toggleMute}
               className="px-3 py-1.5 rounded-full border border-[#E2DCEB] bg-white text-xs text-[#5A635E] hover:text-[#242926] inline-flex items-center gap-1 cursor-pointer"
             >
@@ -240,6 +249,23 @@ export function ConversationPage() {
               {voice.status === "requesting_mic" ? "Requesting..." : "Retry microphone"}
             </button>
           )}
+        </div>
+      )}
+
+      {voice.diagnostic && (
+        <div className="rounded-xl bg-[#FAF8F4] border border-[#E6E1D6] px-4 py-3 text-xs text-[#242926] space-y-1.5">
+          <p className="font-medium text-[#4F6F60]">Microphone Diagnostic (privacy-safe)</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-[#5A635E]">
+            <span>isSecureContext: <strong className="text-[#242926]">{String(voice.diagnostic.isSecureContext)}</strong></span>
+            <span>mediaDevices: <strong className="text-[#242926]">{String(voice.diagnostic.hasMediaDevices)}</strong></span>
+            <span>getUserMedia: <strong className="text-[#242926]">{String(voice.diagnostic.hasGetUserMedia)}</strong></span>
+            <span>enumerateDevices: <strong className="text-[#242926]">{String(voice.diagnostic.hasEnumerateDevices)}</strong></span>
+            <span>permissionState: <strong className="text-[#242926]">{voice.diagnostic.permissionState}</strong></span>
+            <span>audioinput count: <strong className="text-[#242926]">{voice.diagnostic.audioInputCount === null ? "unavailable" : voice.diagnostic.audioInputCount}</strong></span>
+            <span>track: <strong className="text-[#242926]">{voice.diagnostic.trackState ? `readyState=${voice.diagnostic.trackState.readyState}, enabled=${voice.diagnostic.trackState.enabled}, muted=${voice.diagnostic.trackState.muted}` : "none"}</strong></span>
+            <span>error: <strong className="text-[#242926]">{voice.diagnostic.errorName ? `${voice.diagnostic.errorName} (${voice.diagnostic.errorCategory})` : "none"}</strong></span>
+            <span>stage: <strong className="text-[#242926]">{voice.diagnostic.stage}</strong></span>
+          </div>
         </div>
       )}
 

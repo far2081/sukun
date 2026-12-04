@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   acquireMicrophoneStream,
   classifyMicrophoneError,
+  MicrophoneDiagnosticResult,
   MicrophoneErrorCode,
+  runMicrophoneDiagnostic,
 } from "./microphone";
 
 export type VoiceStatus =
@@ -27,6 +29,8 @@ export function useVoiceSupport({
   const [muted, setMuted] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
   const [micErrorCode, setMicErrorCode] = useState<MicrophoneErrorCode | null>(null);
+  const [diagnostic, setDiagnostic] = useState<MicrophoneDiagnosticResult | null>(null);
+  const [diagnosticRunning, setDiagnosticRunning] = useState(false);
 
   const streamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -132,6 +136,7 @@ export function useVoiceSupport({
     setMicError(null);
     setMicErrorCode(null);
     stopSpeech();
+    cleanupAudio();
     setStatus("requesting_mic");
 
     try {
@@ -239,12 +244,28 @@ export function useVoiceSupport({
     setStatus("idle");
   }, [cleanupAudio, stopSpeech]);
 
+  const runDiagnostic = useCallback(async () => {
+    if (diagnosticRunning || requestingRef.current) return;
+    setDiagnosticRunning(true);
+    try {
+      stopSpeech();
+      cleanupAudio();
+      const result = await runMicrophoneDiagnostic();
+      setDiagnostic(result);
+    } finally {
+      setDiagnosticRunning(false);
+    }
+  }, [cleanupAudio, diagnosticRunning, stopSpeech]);
+
   return {
     voiceActive,
     status,
     muted,
     micError,
     micErrorCode,
+    diagnostic,
+    diagnosticRunning,
+    runDiagnostic,
     startListening,
     retryMicrophone: startListening,
     stopListeningAndSend,

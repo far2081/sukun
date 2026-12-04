@@ -30,6 +30,24 @@ export interface AcquireMicrophoneDeps {
   mediaDevices?: MediaDevicesLike | null;
   isSecureContext?: boolean;
   hasMediaRecorder?: boolean;
+  permissionsQuery?: (descriptor: { name: string }) => Promise<{ state: string }>;
+}
+
+export interface MicrophoneDiagnosticResult {
+  isSecureContext: boolean;
+  hasMediaDevices: boolean;
+  hasGetUserMedia: boolean;
+  hasEnumerateDevices: boolean;
+  permissionState: string;
+  audioInputCount: number | null;
+  trackState: {
+    readyState: string;
+    enabled: boolean;
+    muted: boolean;
+  } | null;
+  errorName: string | null;
+  errorCategory: MicrophoneErrorCode | "none";
+  stage: "preflight" | "getUserMedia" | "trackCheck" | "enumerateDevices" | "complete";
 }
 
 function createNamedError(name: MicrophoneErrorCode, message: string): Error {
@@ -157,4 +175,160 @@ export async function acquireMicrophoneStream(
   }
 
   return { stream, track: liveTrack, audioInputs };
+}
+
+/**
+ * Run an explicit, privacy-safe microphone diagnostic without recording audio
+ * or exposing device labels, device IDs, or user data.
+ */
+export async function runMicrophoneDiagnostic(
+  deps: AcquireMicrophoneDeps = {}
+): Promise<MicrophoneDiagnosticResult> {
+  const isSecureContext =
+    deps.isSecureContext ?? (typeof window === "undefined" ? true : window.isSecureContext);
+  const mediaDevices =
+    deps.mediaDevices !== undefined
+      ? deps.mediaDevices
+      : typeof navigator !== "undefined"
+      ? navigator.mediaDevices
+      : null;
+
+  const hasMediaDevices = Boolean(mediaDevices);
+  const hasGetUserMedia = Boolean(mediaDevices?.getUserMedia);
+  const hasEnumerateDevices = Boolean(mediaDevices?.enumerateDevices);
+
+  let permissionState = "unsupported";
+  const queryFn =
+    deps.permissionsQuery ??
+    (typeof navigator !== "undefined" && navigator.permissions?.query
+      ? (desc: { name: string }) =>
+          navigator.permissions.query(desc as PermissionDescriptor)
+      : undefined);
+
+  if (queryFn) {
+    try {
+      const perm = await queryFn({ name: "microphone" });
+      permissionState = String(perm.state || "unknown");
+    } catch {
+      permissionState = "unsupported";
+    }
+  }
+
+  if (!isSecureContext) {
+    return {
+      isSecureContext,
+      hasMediaDevices,
+      hasGetUserMedia,
+      hasEnumerateDevices,
+      permissionState,
+      audioInputCount: null,
+      trackState: null,
+      errorName: "SecurityError",
+      errorCategory: "SecurityError",
+      stage: "preflight",
+    };
+  }
+
+  if (!hasGetUserMedia || !mediaDevices?.getUserMedia) {
+    return {
+      isSecureContext,
+      hasMediaDevices,
+      hasGetUserMedia,
+      hasEnumerateDevices,
+      permissionState,
+      audioInputCount: null,
+      trackState: null,
+      errorName: "UnsupportedError",
+      errorCategory: "UnsupportedError",
+      stage: "preflight",
+    };
+  }
+
+  let stream: MediaStream | null = null;
+  try {
+    stream = await mediaDevices.getUserMedia({ audio: true });
+  } catch (err) {
+    const rawName = extractErrorName(err) || "UnknownError";
+    const classified = classifyMicrophoneError(err);
+    return {
+      isSecureContext,
+      hasMediaDevices,
+      hasGetUserMedia,
+      hasEnumerateDevices,
+      permissionState,
+      audioInputCount: null,
+      trackState: null,
+      errorName: rawName,
+      errorCategory: classified.code,
+      stage: "getUserMedia",
+    };
+  }
+
+  try {
+    const audioTracks =
+      typeof stream.getAudioTracks === "function" ? stream.getAudioTracks() : stream.getTracks();
+    const firstTrack = audioTracks?.[0] ?? null;
+    const trackState = firstTrack
+      ? {
+          readyState: String(firstTrack.readyState || "unknown"),
+          enabled: Boolean(firstTrack.enabled),
+          muted: Boolean(firstTrack.muted),
+        }
+      : null;
+
+    let audioInputCount: number | null = null;
+    if (typeof mediaDevices.enumerateDevices === "function") {
+      try {
+        const devices = await mediaDevices.enumerateDevices();
+        audioInputCount = devices.filter((d) => d.kind === "audioinput").length;
+      } catch {
+        audioInputCount = null;
+      }
+    }
+
+    if (!firstTrack) {
+      return {
+        isSecureContext,
+        hasMediaDevices,
+        hasGetUserMedia,
+        hasEnumerateDevices,
+        permissionState,
+        audioInputCount,
+        trackState: null,
+        errorName: "NotFoundError",
+        errorCategory: "NotFoundError",
+        stage: "trackCheck",
+      };
+    }
+
+    if (firstTrack.readyState !== "live") {
+      return {
+        isSecureContext,
+        hasMediaDevices,
+        hasGetUserMedia,
+        hasEnumerateDevices,
+        permissionState,
+        audioInputCount,
+        trackState,
+        errorName: "NotReadableError",
+        errorCategory: "NotReadableError",
+        stage: "trackCheck",
+      };
+    }
+
+    return {
+      isSecureContext,
+      hasMediaDevices,
+      hasGetUserMedia,
+      hasEnumerateDevices,
+      permissionState,
+      audioInputCount,
+      trackState,
+      errorName: null,
+      errorCategory: "none",
+      stage: "complete",
+    };
+  } finally {
+    stream.getTracks().forEach((t) => t.stop());
+  }
 }
