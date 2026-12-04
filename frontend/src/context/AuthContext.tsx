@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { apiClient, AuthUser } from "../api/client";
+import { apiClient, AuthUser, setUnauthorizedHandler } from "../api/client";
 import { UILanguage } from "../i18n/translations";
 
 interface AuthContextValue {
@@ -31,7 +31,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setUser(null);
+    });
     void refreshUser();
+    return () => {
+      setUnauthorizedHandler(null);
+    };
   }, [refreshUser]);
 
   const logout = useCallback(async () => {

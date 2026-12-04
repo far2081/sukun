@@ -240,3 +240,39 @@ def test_cors_preflight_with_web_cors_origins_env(
             assert resp.headers.get("access-control-allow-credentials") == "true"
     finally:
         get_web_settings.cache_clear()
+
+
+def test_login_dashboard_new_session_and_refresh_flow() -> None:
+    """Regression test: login -> /auth/me -> dashboard /sessions -> refresh /auth/me -> POST /sessions."""
+    client, _ = _register_and_client(email="newsession_flow@example.com", password="StrongPass123!")
+    assert client.post("/api/v1/auth/logout").status_code == 200
+    assert client.get("/api/v1/auth/me").status_code == 401
+
+    login_res = client.post(
+        "/api/v1/auth/login",
+        json={"email": "newsession_flow@example.com", "password": "StrongPass123!"},
+    )
+    assert login_res.status_code == 200
+
+    me_res = client.get("/api/v1/auth/me")
+    assert me_res.status_code == 200
+    assert me_res.json()["email"] == "newsession_flow@example.com"
+
+    dashboard_res = client.get("/api/v1/sessions")
+    assert dashboard_res.status_code == 200
+    assert dashboard_res.json() == []
+
+    # Simulate page refresh before/on New Session page
+    refresh_me_res = client.get("/api/v1/auth/me")
+    assert refresh_me_res.status_code == 200
+
+    create_res = client.post(
+        "/api/v1/sessions",
+        json={"language": "en", "tone": "warm", "notes": "work stress"},
+    )
+    assert create_res.status_code == 201
+    session_id = create_res.json()["session_id"]
+
+    get_res = client.get(f"/api/v1/sessions/{session_id}")
+    assert get_res.status_code == 200
+    assert get_res.json()["session_id"] == session_id

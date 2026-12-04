@@ -16,9 +16,20 @@ export function LoginPage() {
     setError(null);
     setSubmitting(true);
     try {
-      const user = await apiClient.login(email, password);
-      setUser(user);
-      navigate("/dashboard");
+      await apiClient.login(email, password);
+      try {
+        const verifiedUser = await apiClient.me();
+        setUser(verifiedUser);
+        navigate("/dashboard");
+      } catch (meErr) {
+        if (meErr instanceof ApiError && meErr.status === 401) {
+          setError(
+            "Session cookie could not be stored. Please ensure cookies are enabled for this site and try again."
+          );
+        } else {
+          throw meErr;
+        }
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Unable to sign in right now.");
     } finally {

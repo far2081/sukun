@@ -1,8 +1,6 @@
 const API_BASE =
   (import.meta.env.VITE_API_BASE_URL as string | undefined) ||
-  (import.meta.env.PROD
-    ? "https://sukun-emotional-support-api-production.up.railway.app/api/v1"
-    : "http://127.0.0.1:8000/api/v1");
+  (import.meta.env.PROD ? "/api/v1" : "http://127.0.0.1:8000/api/v1");
 
 export interface AuthUser {
   user_id: string;
@@ -63,6 +61,24 @@ export class ApiError extends Error {
   }
 }
 
+let unauthorizedHandler: (() => void) | null = null;
+
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
+function notifyIfUnauthorized(status: number, path: string): void {
+  if (
+    status === 401 &&
+    unauthorizedHandler &&
+    path !== "/auth/me" &&
+    path !== "/auth/login" &&
+    path !== "/auth/register"
+  ) {
+    unauthorizedHandler();
+  }
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
@@ -81,6 +97,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     } catch {
       // keep fallback detail
     }
+    notifyIfUnauthorized(res.status, path);
     throw new ApiError(res.status, detail);
   }
 
@@ -182,6 +199,7 @@ export const apiClient = {
       } catch {
         // keep fallback
       }
+      notifyIfUnauthorized(res.status, `/sessions/${sessionId}/voice`);
       throw new ApiError(res.status, detail);
     }
     return (await res.json()) as VoiceTurnResponse;

@@ -16,9 +16,20 @@ export function RegisterPage() {
     setError(null);
     setSubmitting(true);
     try {
-      const user = await apiClient.register(email, password);
-      setUser(user);
-      navigate("/dashboard");
+      await apiClient.register(email, password);
+      try {
+        const verifiedUser = await apiClient.me();
+        setUser(verifiedUser);
+        navigate("/dashboard");
+      } catch (meErr) {
+        if (meErr instanceof ApiError && meErr.status === 401) {
+          setError(
+            "Account created, but session cookie could not be stored. Please ensure cookies are enabled and sign in."
+          );
+        } else {
+          throw meErr;
+        }
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Unable to register right now.");
     } finally {
