@@ -276,3 +276,41 @@ def test_login_dashboard_new_session_and_refresh_flow() -> None:
     get_res = client.get(f"/api/v1/sessions/{session_id}")
     assert get_res.status_code == 200
     assert get_res.json()["session_id"] == session_id
+
+
+def test_vercel_same_origin_proxy_and_production_cookie_attributes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify Vercel /api rewrite, prod API_BASE, and HttpOnly/Secure/SameSite=None cookie attributes."""
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    vercel_cfg = json.loads((root / "frontend" / "vercel.json").read_text(encoding="utf-8"))
+    rewrites = vercel_cfg["rewrites"]
+    assert rewrites[0]["source"] == "/api/(.*)"
+    assert rewrites[0]["destination"] == "https://sukun-emotional-support-api-production.up.railway.app/api/$1"
+    assert rewrites[1]["source"] == "/(.*)"
+
+    client_ts = (root / "frontend" / "src" / "api" / "client.ts").read_text(encoding="utf-8")
+    assert 'const API_BASE = import.meta.env.PROD\n  ? "/api/v1"' in client_ts
+
+    monkeypatch.setenv("WEB_APP_ENV", "production")
+    monkeypatch.setenv("WEB_JWT_SECRET_KEY", "prod-test-secret-with-more-than-32-chars!!")
+    monkeypatch.setenv("WEB_COOKIE_SAMESITE", "none")
+    get_web_settings.cache_clear()
+    try:
+        client = TestClient(create_app())
+        reg = client.post(
+            "/api/v1/auth/register",
+            json={"email": "prod_cookie@example.com", "password": "StrongPass123!"},
+        )
+        assert reg.status_code == 201
+        set_cookie = reg.headers.get("set-cookie", "")
+        assert "HttpOnly" in set_cookie
+        assert "Secure" in set_cookie
+        assert "samesite=none" in set_cookie.lower()
+        assert "Path=/" in set_cookie
+        assert "Domain=" not in set_cookie
+    finally:
+        get_web_settings.cache_clear()

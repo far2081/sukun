@@ -1,6 +1,7 @@
-const API_BASE =
-  (import.meta.env.VITE_API_BASE_URL as string | undefined) ||
-  (import.meta.env.PROD ? "/api/v1" : "http://127.0.0.1:8000/api/v1");
+const API_BASE = import.meta.env.PROD
+  ? "/api/v1"
+  : (import.meta.env.VITE_API_BASE_URL as string | undefined) ||
+    "http://127.0.0.1:8000/api/v1";
 
 export interface AuthUser {
   user_id: string;
