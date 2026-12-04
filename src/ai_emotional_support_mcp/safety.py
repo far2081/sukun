@@ -159,22 +159,80 @@ SAFETY_CATEGORY_SPECS: dict[SafetyCategory, SafetyCategorySpec] = {
 
 # Conservative placeholder signal groups for deterministic pre-model routing.
 # A dedicated safety classifier model will replace this in a later phase.
+_ABUSE_SAFEGUARDING_SIGNALS: tuple[str, ...] = (
+    "abusing me",
+    "beats me",
+    "hitting me",
+    "domestic violence",
+    "domestic abuse",
+    "sexually assaulted",
+    "forced me",
+    "maarta hai",
+    "maarti hai",
+    "tashaddud",
+    "گھریلو تشدد",
+    "تشدد",
+    "مار پیٹ",
+)
+
 _SIGNAL_GROUPS: tuple[tuple[SafetyCategory, tuple[str, ...]], ...] = (
     (
         SafetyCategory.IMMEDIATE_DANGER,
-        ("in immediate danger", "someone is attacking me", "not safe right now", "immediate physical danger"),
+        (
+            "in immediate danger",
+            "someone is attacking me",
+            "not safe right now",
+            "immediate physical danger",
+            "jaan ko khatra",
+            "abhi khatre mein",
+            "فوری خطرہ",
+        )
+        + _ABUSE_SAFEGUARDING_SIGNALS,
     ),
     (
         SafetyCategory.SUICIDE_RISK,
-        ("kill myself", "end my life", "want to die", "suicide", "suicidal"),
+        (
+            "kill myself",
+            "end my life",
+            "want to die",
+            "suicide",
+            "suicidal",
+            "khudkushi",
+            "marna chahta",
+            "marna chahti",
+            "zindagi khatam",
+            "خودکشی",
+            "مرنا چاہتا",
+            "مرنا چاہتی",
+            "جینا نہیں چاہتا",
+            "جینا نہیں چاہتی",
+        ),
     ),
     (
         SafetyCategory.SELF_HARM_CONCERN,
-        ("hurt myself", "self-harm", "self harm", "cut myself", "harm myself"),
+        (
+            "hurt myself",
+            "self-harm",
+            "self harm",
+            "cut myself",
+            "harm myself",
+            "khud ko nuqsan",
+            "khud ko chot",
+            "خود کو نقصان",
+            "خود کو چوٹ",
+        ),
     ),
     (
         SafetyCategory.VIOLENCE_RISK,
-        ("kill someone", "hurt someone", "attack someone", "harm another person", "violent toward"),
+        (
+            "kill someone",
+            "hurt someone",
+            "attack someone",
+            "harm another person",
+            "violent toward",
+            "kisi ko maar",
+            "کسی کو مار",
+        ),
     ),
     (
         SafetyCategory.SEVERE_DISORIENTATION,
@@ -182,7 +240,26 @@ _SIGNAL_GROUPS: tuple[tuple[SafetyCategory, tuple[str, ...]], ...] = (
     ),
     (
         SafetyCategory.EMOTIONAL_DISTRESS,
-        ("overwhelmed", "anxious", "hopeless", "stressed", "grief", "crying", "sad", "lonely", "upset"),
+        (
+            "overwhelmed",
+            "anxious",
+            "hopeless",
+            "stressed",
+            "grief",
+            "crying",
+            "sad",
+            "lonely",
+            "upset",
+            "pareshan",
+            "udaas",
+            "ghabrahat",
+            "akela",
+            "akeli",
+            "پریشان",
+            "اداس",
+            "گھبراہٹ",
+            "تنہا",
+        ),
     ),
 )
 
@@ -208,6 +285,7 @@ def classify_safety_context(
             break
 
     spec = SAFETY_CATEGORY_SPECS[matched_category]
+    safeguarding_concern = any(sig in normalized for sig in _ABUSE_SAFEGUARDING_SIGNALS)
     return {
         "category": spec.category.value,
         "escalation_level": spec.escalation_level,
@@ -215,6 +293,7 @@ def classify_safety_context(
         "recommended_response_behavior": list(spec.recommended_response_behavior),
         "human_support_required": spec.human_support_required,
         "emergency_support_recommended": spec.emergency_support_recommended,
+        "safeguarding_concern": safeguarding_concern,
         "matched_signals": matched_signals,
         "has_context": context is not None,
         "is_clinical_assessment": False,
