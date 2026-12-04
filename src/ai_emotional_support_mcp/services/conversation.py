@@ -22,6 +22,10 @@ from ai_emotional_support_mcp.providers import (
     build_provider_request,
     create_default_router,
 )
+from ai_emotional_support_mcp.providers.errors import (
+    classify_error_category,
+    format_http_status,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -168,17 +172,24 @@ class ConversationService:
                 ai_response = self._router.route(ai_request)
             except ProviderError as exc:
                 logger.warning(
-                    "conversation_provider_failed session_id=%s error_code=%s",
+                    "conversation_provider_failed session_id=%s provider_id=%s error_code=%s error_category=%s http_status=%s",
                     clean_session_id,
+                    exc.provider_id,
                     exc.code.value,
+                    classify_error_category(exc),
+                    format_http_status(exc),
                 )
                 return {
                     "status": "provider_unavailable",
                     "session_id": clean_session_id,
                     "error": "Support AI providers are temporarily unavailable. Please try again shortly.",
                 }
-            except Exception:
-                logger.warning("conversation_provider_unexpected_error session_id=%s", clean_session_id)
+            except Exception as exc:
+                logger.warning(
+                    "conversation_provider_unexpected_error session_id=%s exception_type=%s",
+                    clean_session_id,
+                    type(exc).__name__,
+                )
                 return {
                     "status": "provider_unavailable",
                     "session_id": clean_session_id,

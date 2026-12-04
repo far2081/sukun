@@ -14,7 +14,12 @@ from ai_emotional_support_mcp.providers.config import (
     OpenRouterProviderConfig,
     load_openrouter_config_from_env,
 )
-from ai_emotional_support_mcp.providers.errors import ProviderError, ProviderErrorCode
+from ai_emotional_support_mcp.providers.errors import (
+    ProviderError,
+    ProviderErrorCode,
+    classify_error_category,
+    format_http_status,
+)
 from ai_emotional_support_mcp.providers.instructions import build_therapeutic_system_instruction
 from ai_emotional_support_mcp.providers.models import (
     AIRequest,
@@ -64,11 +69,17 @@ def _map_openrouter_error(exc: Exception, provider_id: str) -> ProviderError:
     if isinstance(exc, ProviderError):
         return exc
 
+    status_code = getattr(exc, "status_code", None)
+
     if isinstance(exc, (openai.AuthenticationError, openai.PermissionDeniedError)):
+        meta: dict[str, Any] = {"status_code": status_code}
+        if isinstance(exc, openai.AuthenticationError) or status_code == 401:
+            meta["reason"] = "invalid_api_key"
         return ProviderError(
             code=ProviderErrorCode.AUTHENTICATION_ERROR,
             provider_id=provider_id,
             message="OpenRouter authentication or permission failed.",
+            original_error_metadata=meta,
         )
 
     if isinstance(exc, openai.RateLimitError):
@@ -82,6 +93,7 @@ def _map_openrouter_error(exc: Exception, provider_id: str) -> ProviderError:
             code=code,
             provider_id=provider_id,
             message="OpenRouter rate limit or quota exceeded.",
+            original_error_metadata={"status_code": status_code},
         )
 
     if isinstance(exc, openai.NotFoundError):
@@ -89,6 +101,7 @@ def _map_openrouter_error(exc: Exception, provider_id: str) -> ProviderError:
             code=ProviderErrorCode.MODEL_UNAVAILABLE,
             provider_id=provider_id,
             message="Configured OpenRouter model is unavailable.",
+            original_error_metadata={"status_code": status_code},
         )
 
     if isinstance(exc, (openai.BadRequestError, openai.UnprocessableEntityError)):
@@ -96,6 +109,7 @@ def _map_openrouter_error(exc: Exception, provider_id: str) -> ProviderError:
             code=ProviderErrorCode.INVALID_REQUEST,
             provider_id=provider_id,
             message="OpenRouter rejected the request as invalid.",
+            original_error_metadata={"status_code": status_code},
         )
 
     if isinstance(exc, (openai.APITimeoutError, TimeoutError)):
@@ -117,6 +131,7 @@ def _map_openrouter_error(exc: Exception, provider_id: str) -> ProviderError:
             code=ProviderErrorCode.SERVER_ERROR,
             provider_id=provider_id,
             message="OpenRouter server error.",
+            original_error_metadata={"status_code": status_code},
         )
 
     if isinstance(exc, openai.APIStatusError):
@@ -233,6 +248,7 @@ class OpenRouterProvider:
                 code=ProviderErrorCode.AUTHENTICATION_ERROR,
                 provider_id=self.provider_id,
                 message=f"Environment variable '{self._config.api_key_env_var}' is not set.",
+                original_error_metadata={"reason": "missing_api_key"},
             )
 
         return openai.OpenAI(
@@ -267,10 +283,12 @@ class OpenRouterProvider:
             mapped = _map_openrouter_error(exc, self.provider_id)
             latency_ms = round((time.perf_counter() - start) * 1000.0, 2)
             logger.warning(
-                "provider_request_failed provider_id=%s model_id=%s error_code=%s latency_ms=%s",
+                "provider_request_failed provider_id=%s model_id=%s error_code=%s error_category=%s http_status=%s latency_ms=%s",
                 self.provider_id,
                 self._config.model_id,
                 mapped.code.value,
+                classify_error_category(mapped),
+                format_http_status(mapped),
                 latency_ms,
             )
             raise mapped from exc

@@ -1,11 +1,14 @@
 """Automatic failover router and orchestrator-to-provider request builder."""
 
+import logging
 from typing import Any
 
 from ai_emotional_support_mcp.orchestrator.models import ConversationOrchestrationResult
 from ai_emotional_support_mcp.providers.errors import (
     ProviderError,
     ProviderErrorCode,
+    classify_error_category,
+    format_http_status,
 )
 from ai_emotional_support_mcp.providers.models import (
     AIRequest,
@@ -13,6 +16,8 @@ from ai_emotional_support_mcp.providers.models import (
     ProviderHealthStatus,
 )
 from ai_emotional_support_mcp.providers.registry import ProviderRegistry
+
+logger = logging.getLogger(__name__)
 
 
 def build_provider_request(
@@ -73,6 +78,11 @@ class AIProviderRouter:
         """Attempt compatible providers in priority order until one succeeds."""
         candidates = self._registry.get_compatible_providers(request.required_capabilities)
         if not candidates:
+            states = ",".join(
+                f"{entry.provider.provider_id}:{entry.health_status.value}:configured={entry.provider.availability}"
+                for entry in self._registry.list_providers()
+            )
+            logger.warning("router_no_compatible_providers states=%s", states or "none")
             raise ProviderError(
                 code=ProviderErrorCode.MODEL_UNAVAILABLE,
                 provider_id="router",
@@ -92,6 +102,14 @@ class AIProviderRouter:
                 return response
             except ProviderError as exc:
                 last_error = exc
+                logger.warning(
+                    "router_provider_failed provider_id=%s error_code=%s error_category=%s http_status=%s fallback_allowed=%s",
+                    exc.provider_id,
+                    exc.code.value,
+                    classify_error_category(exc),
+                    format_http_status(exc),
+                    exc.fallback_allowed,
+                )
                 self._handle_provider_failure(exc)
                 if not exc.fallback_allowed:
                     raise

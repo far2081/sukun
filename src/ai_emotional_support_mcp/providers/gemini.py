@@ -15,7 +15,12 @@ from ai_emotional_support_mcp.providers.config import (
     GeminiProviderConfig,
     load_gemini_config_from_env,
 )
-from ai_emotional_support_mcp.providers.errors import ProviderError, ProviderErrorCode
+from ai_emotional_support_mcp.providers.errors import (
+    ProviderError,
+    ProviderErrorCode,
+    classify_error_category,
+    format_http_status,
+)
 from ai_emotional_support_mcp.providers.instructions import build_therapeutic_system_instruction
 from ai_emotional_support_mcp.providers.models import (
     AIRequest,
@@ -79,11 +84,14 @@ def _map_gemini_error(exc: Exception, provider_id: str) -> ProviderError:
         msg_lower = str(exc).lower()
 
         if status_code in {401, 403} or status_text in {"UNAUTHENTICATED", "PERMISSION_DENIED"}:
+            meta: dict[str, Any] = {"status_code": status_code, "status": status_text}
+            if status_code == 401 or status_text == "UNAUTHENTICATED" or "api key" in msg_lower or "api_key" in msg_lower:
+                meta["reason"] = "invalid_api_key"
             return ProviderError(
                 code=ProviderErrorCode.AUTHENTICATION_ERROR,
                 provider_id=provider_id,
                 message="Gemini authentication or permission failed.",
-                original_error_metadata={"status_code": status_code, "status": status_text},
+                original_error_metadata=meta,
             )
         if status_code == 429 or status_text == "RESOURCE_EXHAUSTED":
             code = (
@@ -105,11 +113,14 @@ def _map_gemini_error(exc: Exception, provider_id: str) -> ProviderError:
                 original_error_metadata={"status_code": status_code, "status": status_text},
             )
         if status_code == 400 or status_text == "INVALID_ARGUMENT":
+            meta = {"status_code": status_code, "status": status_text}
+            if "api key" in msg_lower or "api_key" in msg_lower:
+                meta["reason"] = "invalid_api_key"
             return ProviderError(
                 code=ProviderErrorCode.INVALID_REQUEST,
                 provider_id=provider_id,
                 message="Gemini rejected the request as invalid.",
-                original_error_metadata={"status_code": status_code, "status": status_text},
+                original_error_metadata=meta,
             )
         if status_code in {408, 504} or status_text == "DEADLINE_EXCEEDED":
             return ProviderError(
@@ -179,6 +190,7 @@ class GeminiProvider:
                 code=ProviderErrorCode.AUTHENTICATION_ERROR,
                 provider_id=self.provider_id,
                 message=f"Environment variable '{self._config.api_key_env_var}' is not set.",
+                original_error_metadata={"reason": "missing_api_key"},
             )
 
         timeout_ms = int(self._config.timeout_seconds * 1000)
@@ -210,10 +222,12 @@ class GeminiProvider:
             mapped = _map_gemini_error(exc, self.provider_id)
             latency_ms = round((time.perf_counter() - start) * 1000.0, 2)
             logger.warning(
-                "provider_request_failed provider_id=%s model_id=%s error_code=%s latency_ms=%s",
+                "provider_request_failed provider_id=%s model_id=%s error_code=%s error_category=%s http_status=%s latency_ms=%s",
                 self.provider_id,
                 self._config.model_id,
                 mapped.code.value,
+                classify_error_category(mapped),
+                format_http_status(mapped),
                 latency_ms,
             )
             raise mapped from exc
