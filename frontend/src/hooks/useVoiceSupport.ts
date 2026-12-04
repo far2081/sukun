@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  acquireMicrophoneStream,
+  classifyMicrophoneError,
+  MicrophoneErrorCode,
+} from "./microphone";
 
 export type VoiceStatus =
   | "idle"
@@ -21,12 +26,14 @@ export function useVoiceSupport({
   const [status, setStatus] = useState<VoiceStatus>("idle");
   const [muted, setMuted] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
+  const [micErrorCode, setMicErrorCode] = useState<MicrophoneErrorCode | null>(null);
 
   const streamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<BlobPart[]>([]);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const rafRef = useRef<number | null>(null);
+  const requestingRef = useRef(false);
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
 
@@ -58,6 +65,31 @@ export function useVoiceSupport({
       streamRef.current = null;
     }
   }, []);
+
+  useEffect(() => {
+    const mediaDevices = typeof navigator !== "undefined" ? navigator.mediaDevices : undefined;
+    if (!mediaDevices?.addEventListener) return;
+
+    const handleDeviceChange = async () => {
+      if (micErrorCode !== "NotFoundError") return;
+      try {
+        const devices = await mediaDevices.enumerateDevices?.();
+        const hasMic = devices?.some((d) => d.kind === "audioinput");
+        if (hasMic) {
+          setMicError(null);
+          setMicErrorCode(null);
+          setStatus("idle");
+        }
+      } catch {
+        // Ignore devicechange enumeration failures; user can still click Retry.
+      }
+    };
+
+    mediaDevices.addEventListener("devicechange", handleDeviceChange);
+    return () => {
+      mediaDevices.removeEventListener?.("devicechange", handleDeviceChange);
+    };
+  }, [micErrorCode]);
 
   useEffect(() => {
     return () => {
@@ -95,21 +127,17 @@ export function useVoiceSupport({
   );
 
   const startListening = useCallback(async () => {
+    if (requestingRef.current) return;
+    requestingRef.current = true;
     setMicError(null);
+    setMicErrorCode(null);
     stopSpeech();
-
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      setMicError("Your browser does not support microphone recording. Please use text input.");
-      setStatus("error");
-      return;
-    }
-
-    setVoiceActive(true);
     setStatus("requesting_mic");
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const { stream } = await acquireMicrophoneStream();
       streamRef.current = stream;
+      setVoiceActive(true);
 
       const recorder = new MediaRecorder(stream);
       recorderRef.current = recorder;
@@ -146,6 +174,9 @@ export function useVoiceSupport({
       // Speech Activity Detection (auto-stop after 1.6s of silence following speech)
       const audioCtx = new AudioContext();
       audioCtxRef.current = audioCtx;
+      if (audioCtx.state === "suspended") {
+        await audioCtx.resume();
+      }
       const source = audioCtx.createMediaStreamSource(stream);
       const analyser = audioCtx.createAnalyser();
       analyser.fftSize = 512;
@@ -177,16 +208,13 @@ export function useVoiceSupport({
       rafRef.current = requestAnimationFrame(checkVolume);
     } catch (err) {
       cleanupAudio();
+      setVoiceActive(false);
       setStatus("error");
-      if (err instanceof DOMException && err.name === "NotAllowedError") {
-        setMicError(
-          "Microphone permission was denied. Allow microphone access in your browser settings or continue with text."
-        );
-      } else if (err instanceof DOMException && err.name === "NotFoundError") {
-        setMicError("No microphone device was found. Please connect a mic or continue with text.");
-      } else {
-        setMicError("Unable to access microphone. You can continue using text.");
-      }
+      const classified = classifyMicrophoneError(err);
+      setMicErrorCode(classified.code);
+      setMicError(classified.message);
+    } finally {
+      requestingRef.current = false;
     }
   }, [cleanupAudio, onUtteranceReady, speakText, stopSpeech]);
 
@@ -216,7 +244,9 @@ export function useVoiceSupport({
     status,
     muted,
     micError,
+    micErrorCode,
     startListening,
+    retryMicrophone: startListening,
     stopListeningAndSend,
     interruptSpeaking: stopSpeech,
     toggleMute,

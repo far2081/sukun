@@ -228,8 +228,18 @@ export function ConversationPage() {
       )}
 
       {voice.micError && (
-        <div className="rounded-xl bg-[#FDF7ED] border border-[#EAD9BC] px-4 py-3 text-xs text-[#6B4E23]">
-          {voice.micError}
+        <div className="rounded-xl bg-[#FDF7ED] border border-[#EAD9BC] px-4 py-3 text-xs text-[#6B4E23] flex flex-wrap items-center justify-between gap-2">
+          <span>{voice.micError}</span>
+          {session?.active && (
+            <button
+              type="button"
+              onClick={() => void voice.retryMicrophone()}
+              disabled={voice.status === "requesting_mic"}
+              className="px-3 py-1.5 rounded-full bg-white border border-[#EAD9BC] text-[#6B4E23] font-medium hover:bg-[#FAF1E1] disabled:opacity-50 cursor-pointer shrink-0"
+            >
+              {voice.status === "requesting_mic" ? "Requesting..." : "Retry microphone"}
+            </button>
+          )}
         </div>
       )}
 
@@ -305,11 +315,16 @@ export function ConversationPage() {
             <button
               type="button"
               onClick={() => void voice.startListening()}
-              disabled={!session?.active || sending || voice.status === "processing"}
+              disabled={
+                !session?.active ||
+                sending ||
+                voice.status === "processing" ||
+                voice.status === "requesting_mic"
+              }
               className="flex-1 sm:flex-initial min-h-[44px] px-4 py-2.5 rounded-2xl border border-[#E2DCEB] bg-[#F6F4FA] text-[#6F5C7E] hover:bg-[#EDE8F5] disabled:opacity-50 transition-colors inline-flex items-center justify-center gap-1.5 text-sm font-medium cursor-pointer"
             >
               <Mic className="w-4 h-4" />
-              <span>Speak</span>
+              <span>{voice.status === "requesting_mic" ? "Allow mic..." : "Speak"}</span>
             </button>
           )}
           <button
