@@ -18,25 +18,25 @@ export function Layout({ children }: { children: React.ReactNode }) {
   };
 
   const navLinkClass = (path: string) =>
-    `text-sm px-3.5 py-2 rounded-full transition-colors min-h-[40px] inline-flex items-center ${
+    `text-sm px-3.5 py-2 rounded-full transition-all duration-200 min-h-[40px] inline-flex items-center ${
       location.pathname === path
-        ? "bg-[#E6EFEA] text-[#355245] font-medium"
-        : "text-[#5A635E] hover:text-[#242926] hover:bg-[#F2EFE8]"
+        ? "bg-[#E8F0EC] text-[#1E352B] font-medium shadow-xs"
+        : "text-[#51635A] hover:text-[#1E352B] hover:bg-[#F2ECE2]"
     }`;
 
   return (
-    <div className="min-h-[100dvh] flex flex-col bg-[#FAF8F4] text-[#242926]">
-      <header className="sticky top-0 z-30 bg-[#FAF8F4]/95 backdrop-blur border-b border-[#E6E1D6]">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+    <div className="min-h-[100dvh] flex flex-col bg-[#FAF7F2] text-[#1E352B]">
+      <header className="sticky top-0 z-30 bg-[#FAF7F2]/92 backdrop-blur-md border-b border-[#E7E0D4]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <Link
             to={user ? "/dashboard" : "/"}
             onClick={() => setMenuOpen(false)}
-            className="flex items-center gap-2.5 shrink-0"
+            className="flex items-center gap-2.5 shrink-0 group"
           >
-            <span className="w-9 h-9 rounded-full bg-[#E6EFEA] text-[#4F6F60] flex items-center justify-center">
+            <span className="w-9 h-9 rounded-full bg-[#E8F0EC] text-[#1E352B] group-hover:bg-[#DCE8E2] transition-colors flex items-center justify-center">
               <HeartHandshake className="w-5 h-5" />
             </span>
-            <span className="font-serif-display text-xl font-medium tracking-tight">
+            <span className="font-serif-display text-xl font-medium tracking-tight text-[#1E352B]">
               {t.brand}
             </span>
           </Link>
@@ -73,7 +73,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 </Link>
                 <Link
                   to="/register"
-                  className="text-sm px-4 py-2 rounded-full bg-[#4F6F60] text-white hover:bg-[#3F5A4D] transition-colors font-medium"
+                  className="text-sm px-4 py-2 rounded-full bg-[#1E352B] text-[#FAF7F2] hover:bg-[#2C4B3D] transition-colors font-medium shadow-xs"
                 >
                   {t.nav.register}
                 </Link>
@@ -177,19 +177,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
         )}
       </header>
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-8">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10">
         {children}
       </main>
 
-      <footer className="border-t border-[#E6E1D6] bg-[#F5F2EB] py-5 px-4 sm:px-6 text-xs text-[#5A635E]">
-        <div className="max-w-5xl mx-auto space-y-1.5">
+      <footer className="border-t border-[#E7E0D4] bg-[#F3EDE3] py-6 px-4 sm:px-6 text-xs text-[#51635A]">
+        <div className="max-w-6xl mx-auto space-y-1.5">
           <p>{t.disclosure}</p>
           <p className="text-[#6F5C7E]">{t.crisisBanner}</p>
-          <p className="pt-1 text-[#5A635E]">
+          <p className="pt-1 text-[#51635A]">
             Created by Farhana Aamir • Contact me:{" "}
             <a
               href="mailto:farzunmir@gmail.com"
-              className="text-[#4F6F60] underline hover:text-[#355245]"
+              className="text-[#1E352B] font-medium underline hover:text-[#4F6F60]"
             >
               farzunmir@gmail.com
             </a>

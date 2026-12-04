@@ -172,66 +172,123 @@ export function ConversationPage() {
         </div>
       )}
 
-      {/* Voice Control Bar */}
+      {/* Voice Experience Card with Central Animated Voice Orb */}
       {session?.active && (
-        <div className="rounded-2xl bg-[#F6F4FA] border border-[#E2DCEB] px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 text-xs">
-            <span
-              className={`w-2.5 h-2.5 rounded-full ${
-                voice.status === "listening"
-                  ? "bg-[#4F6F60] animate-pulse"
-                  : voice.status === "speaking"
-                  ? "bg-[#6F5C7E] animate-pulse"
-                  : voice.status === "error"
-                  ? "bg-[#8F3535]"
-                  : "bg-[#9CA39F]"
-              }`}
-            />
-            <span className="font-medium text-[#242926]">
-              {voiceStatusLabel[voice.status]}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void voice.runDiagnostic()}
-              disabled={voice.diagnosticRunning || voice.status === "requesting_mic"}
-              className="px-3 py-1.5 rounded-full border border-[#E2DCEB] bg-white text-xs text-[#5A635E] hover:text-[#242926] disabled:opacity-50 inline-flex items-center gap-1 cursor-pointer"
-            >
-              <span>{voice.diagnosticRunning ? "Checking mic..." : "Run microphone diagnostic"}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={voice.toggleMute}
-              className="px-3 py-1.5 rounded-full border border-[#E2DCEB] bg-white text-xs text-[#5A635E] hover:text-[#242926] inline-flex items-center gap-1 cursor-pointer"
-            >
-              {voice.muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
-              <span>{voice.muted ? "Unmute" : "Mute"}</span>
-            </button>
-
-            {voice.status === "speaking" && (
+        <div className="rounded-3xl bg-[#F6F3FA] border border-[#E2D9EC] p-5 sm:p-6 space-y-4 shadow-2xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              {/* Animated Voice Orb */}
               <button
                 type="button"
-                onClick={voice.interruptSpeaking}
-                className="px-3 py-1.5 rounded-full bg-[#6F5C7E] text-white text-xs inline-flex items-center gap-1 cursor-pointer"
+                onClick={() => {
+                  if (voice.status === "listening") {
+                    voice.stopListeningAndSend();
+                  } else if (voice.status !== "processing" && voice.status !== "requesting_mic") {
+                    void voice.startListening();
+                  }
+                }}
+                aria-label={voice.status === "listening" ? "Stop listening" : "Start voice"}
+                className="relative w-16 h-16 shrink-0 rounded-full flex items-center justify-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#4F6F60]/40"
               >
-                <Square className="w-3 h-3" />
-                <span>Interrupt</span>
+                {(voice.status === "listening" || voice.status === "speaking") && (
+                  <span
+                    className={`absolute inset-0 rounded-full animate-sukun-ripple ${
+                      voice.status === "listening" ? "bg-[#4F6F60]/30" : "bg-[#7A688A]/30"
+                    }`}
+                  />
+                )}
+                <span
+                  className={`relative w-14 h-14 rounded-full flex items-center justify-center transition-all duration-300 animate-sukun-breathe ${
+                    voice.status === "listening"
+                      ? "bg-[#1E352B] text-[#FAF7F2]"
+                      : voice.status === "speaking"
+                      ? "bg-[#6F5C7E] text-[#FAF7F2]"
+                      : voice.status === "processing"
+                      ? "bg-[#F9EDE4] text-[#8B5A3C] border border-[#E8CBB8]"
+                      : voice.status === "error"
+                      ? "bg-[#FDF2F2] text-[#8F3535] border border-[#F3D1D1]"
+                      : "bg-[#E8F0EC] text-[#1E352B] border border-[#C9DBD1]"
+                  }`}
+                >
+                  {voice.status === "listening" ? (
+                    <span className="flex items-center gap-1 h-5" aria-hidden="true">
+                      <span className="w-1 h-4 rounded-full bg-current animate-sukun-wave" />
+                      <span className="w-1 h-5 rounded-full bg-current animate-sukun-wave [animation-delay:150ms]" />
+                      <span className="w-1 h-3 rounded-full bg-current animate-sukun-wave [animation-delay:300ms]" />
+                      <span className="w-1 h-5 rounded-full bg-current animate-sukun-wave [animation-delay:450ms]" />
+                    </span>
+                  ) : voice.status === "speaking" ? (
+                    <Volume2 className="w-6 h-6" />
+                  ) : (
+                    <Mic className="w-6 h-6" />
+                  )}
+                </span>
               </button>
-            )}
 
-            {voice.voiceActive && (
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 text-xs">
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      voice.status === "listening"
+                        ? "bg-[#4F6F60] animate-pulse"
+                        : voice.status === "speaking"
+                        ? "bg-[#6F5C7E] animate-pulse"
+                        : voice.status === "error"
+                        ? "bg-[#8F3535]"
+                        : "bg-[#8A9991]"
+                    }`}
+                  />
+                  <span className="font-medium text-[#1E352B] text-sm">
+                    {voiceStatusLabel[voice.status]}
+                  </span>
+                </div>
+                <p className="text-xs text-[#51635A]">
+                  Tap the orb or Speak button to talk naturally. Text chat is always available below.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={voice.endVoiceSession}
-                className="px-3 py-1.5 rounded-full border border-[#F3D1D1] bg-white text-xs text-[#8F3535] inline-flex items-center gap-1 cursor-pointer"
+                onClick={() => void voice.runDiagnostic()}
+                disabled={voice.diagnosticRunning || voice.status === "requesting_mic"}
+                className="min-h-[38px] px-3 py-1.5 rounded-full border border-[#E2D9EC] bg-white text-xs text-[#51635A] hover:text-[#1E352B] disabled:opacity-50 inline-flex items-center gap-1 cursor-pointer"
               >
-                <PhoneOff className="w-3.5 h-3.5" />
-                <span>End Voice</span>
+                <span>{voice.diagnosticRunning ? "Checking mic..." : "Run microphone diagnostic"}</span>
               </button>
-            )}
+
+              <button
+                type="button"
+                onClick={voice.toggleMute}
+                className="min-h-[38px] px-3 py-1.5 rounded-full border border-[#E2D9EC] bg-white text-xs text-[#51635A] hover:text-[#1E352B] inline-flex items-center gap-1 cursor-pointer"
+              >
+                {voice.muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+                <span>{voice.muted ? "Unmute" : "Mute"}</span>
+              </button>
+
+              {voice.status === "speaking" && (
+                <button
+                  type="button"
+                  onClick={voice.interruptSpeaking}
+                  className="min-h-[38px] px-3 py-1.5 rounded-full bg-[#6F5C7E] text-white text-xs inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Square className="w-3 h-3" />
+                  <span>Interrupt</span>
+                </button>
+              )}
+
+              {voice.voiceActive && (
+                <button
+                  type="button"
+                  onClick={voice.endVoiceSession}
+                  className="min-h-[38px] px-3 py-1.5 rounded-full border border-[#F3D1D1] bg-white text-xs text-[#8F3535] inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <PhoneOff className="w-3.5 h-3.5" />
+                  <span>End Voice</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -303,8 +360,8 @@ export function ConversationPage() {
               <div
                 className={`max-w-[82%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
                   m.role === "user"
-                    ? "bg-[#4F6F60] text-white"
-                    : "bg-[#F5F2EB] text-[#242926] border border-[#E6E1D6]"
+                    ? "bg-[#1E352B] text-[#FAF7F2]"
+                    : "bg-[#F5F1E9] text-[#1E352B] border border-[#E7E0D4]"
                 }`}
               >
                 {m.content}
@@ -356,7 +413,7 @@ export function ConversationPage() {
           <button
             type="submit"
             disabled={!session?.active || sending || !input.trim()}
-            className="flex-1 sm:flex-initial min-h-[44px] px-5 py-2.5 rounded-2xl bg-[#4F6F60] text-white hover:bg-[#3F5A4D] disabled:opacity-50 transition-colors inline-flex items-center justify-center gap-1.5 text-sm font-medium cursor-pointer"
+            className="flex-1 sm:flex-initial min-h-[44px] px-5 py-2.5 rounded-2xl bg-[#1E352B] text-[#FAF7F2] hover:bg-[#2C4B3D] disabled:opacity-50 transition-colors inline-flex items-center justify-center gap-1.5 text-sm font-medium cursor-pointer"
           >
             <Send className="w-4 h-4" />
             <span>{sending ? "Sending..." : "Send"}</span>

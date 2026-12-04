@@ -18,12 +18,12 @@ export function SessionHistoryPage() {
   }, []);
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="font-serif-display text-3xl text-[#242926]">Session History</h1>
+    <div className="space-y-6 animate-sukun-fade-up">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-serif-display text-3xl text-[#1E352B]">Session History</h1>
         <Link
           to="/sessions/new"
-          className="px-4 py-2 rounded-full bg-[#4F6F60] text-white text-sm font-medium hover:bg-[#3F5A4D]"
+          className="min-h-[42px] px-5 py-2 rounded-full bg-[#1E352B] text-[#FAF7F2] text-sm font-medium hover:bg-[#2C4B3D] inline-flex items-center transition-colors"
         >
           New Session
         </Link>

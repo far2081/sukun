@@ -12,27 +12,27 @@ export function SettingsPage() {
   };
 
   return (
-    <div className="max-w-2xl space-y-6">
-      <h1 className="font-serif-display text-3xl text-[#242926]">Account &amp; Settings</h1>
+    <div className="max-w-2xl space-y-6 animate-sukun-fade-up">
+      <h1 className="font-serif-display text-3xl text-[#1E352B]">Account &amp; Settings</h1>
 
-      <div className="rounded-2xl bg-white border border-[#E6E1D6] p-6 space-y-3">
-        <h2 className="font-medium text-[#242926]">Profile</h2>
-        <p className="text-sm text-[#5A635E]">
-          Email: <span className="text-[#242926] font-medium">{user?.email || "—"}</span>
+      <div className="rounded-2xl bg-[#FBF9F5] border border-[#E7E0D4] p-6 space-y-3">
+        <h2 className="font-medium text-[#1E352B]">Profile</h2>
+        <p className="text-sm text-[#51635A]">
+          Email: <span className="text-[#1E352B] font-medium">{user?.email || "—"}</span>
         </p>
-        <p className="text-xs text-[#5A635E]">Account ID: {user?.user_id}</p>
+        <p className="text-xs text-[#51635A]">Account ID: {user?.user_id}</p>
       </div>
 
-      <div className="rounded-2xl bg-white border border-[#E6E1D6] p-6 space-y-3">
-        <h2 className="font-medium text-[#242926]">Interface Language</h2>
-        <div className="flex gap-2">
+      <div className="rounded-2xl bg-[#FBF9F5] border border-[#E7E0D4] p-6 space-y-3">
+        <h2 className="font-medium text-[#1E352B]">Interface Language</h2>
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => setUiLang("en")}
-            className={`px-4 py-2 rounded-full text-sm cursor-pointer ${
+            className={`min-h-[40px] px-4 py-2 rounded-full text-sm cursor-pointer transition-colors ${
               uiLang === "en"
-                ? "bg-[#4F6F60] text-white"
-                : "border border-[#E6E1D6] text-[#5A635E]"
+                ? "bg-[#1E352B] text-[#FAF7F2]"
+                : "border border-[#E7E0D4] text-[#51635A] hover:text-[#1E352B]"
             }`}
           >
             English (LTR)
@@ -40,10 +40,10 @@ export function SettingsPage() {
           <button
             type="button"
             onClick={() => setUiLang("ur")}
-            className={`px-4 py-2 rounded-full text-sm cursor-pointer ${
+            className={`min-h-[40px] px-4 py-2 rounded-full text-sm cursor-pointer transition-colors ${
               uiLang === "ur"
-                ? "bg-[#4F6F60] text-white"
-                : "border border-[#E6E1D6] text-[#5A635E]"
+                ? "bg-[#1E352B] text-[#FAF7F2]"
+                : "border border-[#E7E0D4] text-[#51635A] hover:text-[#1E352B]"
             }`}
           >
             اردو (RTL)
