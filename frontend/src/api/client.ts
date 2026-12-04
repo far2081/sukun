@@ -180,7 +180,15 @@ export const apiClient = {
     language?: string
   ): Promise<VoiceTurnResponse> {
     const form = new FormData();
-    form.append("audio", audioBlob, "utterance.webm");
+    const mime = (audioBlob.type || "").toLowerCase();
+    const ext = mime.includes("mp4")
+      ? "m4a"
+      : mime.includes("ogg")
+      ? "ogg"
+      : mime.includes("wav")
+      ? "wav"
+      : "webm";
+    form.append("audio", audioBlob, `utterance.${ext}`);
     if (language) form.append("language", language);
 
     const res = await fetch(

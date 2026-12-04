@@ -8,7 +8,12 @@ from typing import Any
 
 import groq
 
-from ai_emotional_support_mcp.providers.errors import ProviderError, ProviderErrorCode
+from ai_emotional_support_mcp.providers.errors import (
+    ProviderError,
+    ProviderErrorCode,
+    classify_error_category,
+    format_http_status,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -37,11 +42,20 @@ class STTService:
         if self._client_factory is not None:
             return self._client_factory(api_key, self._timeout_seconds)
         if not api_key:
-            raise ProviderError(
+            err = ProviderError(
                 code=ProviderErrorCode.AUTHENTICATION_ERROR,
                 provider_id="groq-stt",
                 message="GROQ_API_KEY is not configured for speech-to-text.",
+                original_error_metadata={"reason": "missing_api_key"},
             )
+            logger.warning(
+                "stt_failed provider=groq-stt model=%s error_code=%s error_category=%s http_status=%s",
+                self._model_id,
+                err.code.value,
+                classify_error_category(err),
+                format_http_status(err),
+            )
+            raise err
         return groq.Groq(api_key=api_key, timeout=self._timeout_seconds)
 
     def transcribe_audio(
@@ -79,37 +93,81 @@ class STTService:
             result = client.audio.transcriptions.create(**kwargs)
         except ProviderError:
             raise
-        except (groq.AuthenticationError, groq.PermissionDeniedError) as exc:
-            logger.warning("stt_auth_failed provider=groq-stt")
-            raise ProviderError(
-                code=ProviderErrorCode.AUTHENTICATION_ERROR,
-                provider_id="groq-stt",
-                message="Speech-to-text authentication failed.",
-            ) from exc
-        except groq.RateLimitError as exc:
-            logger.warning("stt_rate_limited provider=groq-stt")
-            raise ProviderError(
-                code=ProviderErrorCode.RATE_LIMITED,
-                provider_id="groq-stt",
-                message="Speech-to-text rate limit exceeded.",
-            ) from exc
-        except (groq.APITimeoutError, TimeoutError) as exc:
-            logger.warning("stt_timeout provider=groq-stt")
-            raise ProviderError(
-                code=ProviderErrorCode.TIMEOUT,
-                provider_id="groq-stt",
-                message="Speech-to-text request timed out.",
-            ) from exc
         except Exception as exc:
-            logger.warning("stt_failed provider=groq-stt error=%s", type(exc).__name__)
-            raise ProviderError(
-                code=ProviderErrorCode.SERVER_ERROR,
-                provider_id="groq-stt",
-                message="Speech-to-text service unavailable.",
-            ) from exc
+            mapped = self._map_stt_error(exc)
+            logger.warning(
+                "stt_failed provider=groq-stt model=%s error_code=%s error_category=%s http_status=%s exception_type=%s",
+                self._model_id,
+                mapped.code.value,
+                classify_error_category(mapped),
+                format_http_status(mapped),
+                type(exc).__name__,
+            )
+            raise mapped from exc
         finally:
             buffer.close()
 
         text = str(getattr(result, "text", "") or "").strip()
         logger.info("stt_succeeded provider=groq-stt model=%s", self._model_id)
         return text
+
+    def _map_stt_error(self, exc: Exception) -> ProviderError:
+        """Map Groq SDK / transport exceptions to normalized ProviderError without secrets."""
+        status_code = getattr(exc, "status_code", None)
+        meta: dict[str, Any] = {"status_code": status_code} if status_code is not None else {}
+
+        if isinstance(exc, (groq.AuthenticationError, groq.PermissionDeniedError)):
+            if isinstance(exc, groq.AuthenticationError) or status_code == 401:
+                meta["reason"] = "invalid_api_key"
+            return ProviderError(
+                code=ProviderErrorCode.AUTHENTICATION_ERROR,
+                provider_id="groq-stt",
+                message="Speech-to-text authentication failed.",
+                original_error_metadata=meta,
+            )
+        if isinstance(exc, groq.RateLimitError):
+            code = (
+                ProviderErrorCode.QUOTA_EXCEEDED
+                if "quota" in str(exc).lower()
+                else ProviderErrorCode.RATE_LIMITED
+            )
+            return ProviderError(
+                code=code,
+                provider_id="groq-stt",
+                message="Speech-to-text rate limit exceeded.",
+                original_error_metadata=meta,
+            )
+        if isinstance(exc, groq.NotFoundError):
+            return ProviderError(
+                code=ProviderErrorCode.MODEL_UNAVAILABLE,
+                provider_id="groq-stt",
+                message="Speech-to-text model unavailable.",
+                original_error_metadata=meta,
+            )
+        if isinstance(exc, (groq.BadRequestError, groq.UnprocessableEntityError)):
+            return ProviderError(
+                code=ProviderErrorCode.INVALID_REQUEST,
+                provider_id="groq-stt",
+                message="Invalid audio format or recording.",
+                original_error_metadata=meta,
+            )
+        if isinstance(exc, (groq.APITimeoutError, TimeoutError)):
+            return ProviderError(
+                code=ProviderErrorCode.TIMEOUT,
+                provider_id="groq-stt",
+                message="Speech-to-text request timed out.",
+                original_error_metadata=meta,
+            )
+        if isinstance(exc, (groq.APIConnectionError, ConnectionError)):
+            return ProviderError(
+                code=ProviderErrorCode.CONNECTION_ERROR,
+                provider_id="groq-stt",
+                message="Connection error while reaching speech-to-text service.",
+                original_error_metadata=meta,
+            )
+        return ProviderError(
+            code=ProviderErrorCode.SERVER_ERROR,
+            provider_id="groq-stt",
+            message="Speech-to-text service unavailable.",
+            original_error_metadata=meta,
+        )
